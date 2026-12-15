@@ -1,6 +1,9 @@
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { categories, createFeed } from './feed.js';
+import { articleId, categories, createFeed } from './feed.js';
+import { openLibrary } from './library.js';
+import { keywords, summarize } from './insights.js';
 
 const assetTypes = { '/': 'text/html', '/app.js': 'text/javascript', '/styles.css': 'text/css' };
 const json = (response, value, status = 200) => response.writeHead(status, {
@@ -8,7 +11,16 @@ const json = (response, value, status = 200) => response.writeHead(status, {
   'Cache-Control': 'no-store'
 }).end(JSON.stringify(value));
 
-export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }) } = {}) {
+function readerId(request, response) {
+  const existing = request.headers.cookie?.match(/(?:^|;\s*)reader=([a-f0-9-]{36})(?:;|$)/u)?.[1];
+  if (existing) return existing;
+  const id = randomUUID();
+  const secure = request.socket.encrypted || process.env.COOKIE_SECURE === '1' ? '; Secure' : '';
+  response.setHeader('Set-Cookie', 'reader=' + id + '; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000' + secure);
+  return id;
+}
+
+export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }), library } = {}) {
   return createServer(async (request, response) => {
     try {
       const { pathname, searchParams } = new URL(request.url, 'http://localhost');
@@ -23,7 +35,33 @@ export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }
         }
         return json(response, await feed.get(category, page, mode));
       }
-      if (request.method === 'GET' && pathname === '/api/health') return json(response, { status: 'ok' });
+      if (request.method === 'GET' && pathname === '/api/health') return json(response, { status: 'ok', storage: library?.mode ?? 'unavailable' });
+      if (library && request.method === 'GET' && pathname === '/api/library') {
+        return json(response, await library.get(readerId(request, response)));
+      }
+      const resource = pathname.match(/^\/api\/articles\/([^/]+)\/(summary|keywords|bookmark|history)$/u);
+      if (library && resource && articleId.test(resource[1])) {
+        const [, id, action] = resource;
+        const isLibraryAction = action === 'bookmark' || action === 'history';
+        if (isLibraryAction && !['PUT', 'DELETE'].includes(request.method) ||
+            !isLibraryAction && request.method !== 'GET') {
+          return json(response, { error: 'Method not allowed.' }, 405);
+        }
+        if (isLibraryAction && ['cross-site', 'same-site'].includes(request.headers['sec-fetch-site'])) {
+          return json(response, { error: 'Use the app to update your library.' }, 403);
+        }
+        const reader = readerId(request, response);
+        let article = feed.find(id);
+        if (!article) {
+          const saved = await library.get(reader);
+          article = [...saved.bookmarks, ...saved.history].find(entry => entry.article.id === id)?.article;
+        }
+        if (!article) return json(response, { error: 'This article is unavailable. Reload the feed and try again.' }, 404);
+        if (action === 'summary') return json(response, { bullets: await summarize(article) });
+        if (action === 'keywords') return json(response, { keywords: keywords(article) });
+        await library.update(reader, action, article, request.method === 'PUT');
+        return json(response, { ok: true });
+      }
       if (request.method === 'GET' && Object.hasOwn(assetTypes, pathname)) {
         const asset = pathname === '/' ? 'index.html' : pathname.slice(1);
         const body = await readFile(new URL('../public/' + asset, import.meta.url));
@@ -39,5 +77,14 @@ export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST || '127.0.0.1';
-  createApp().listen(port, host, () => console.log('News Reading at http://' + host + ':' + port));
+  try {
+    const library = await openLibrary();
+    const server = createApp({ library }).listen(port, host, () => console.log('News Reading (' + library.mode + ') at http://' + host + ':' + port));
+    const stop = () => server.close(() => library.close());
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  } catch {
+    console.error('Storage could not start. Check .env, MongoDB availability, and package installation.');
+    process.exitCode = 1;
+  }
 }
