@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { articleId, categories, createFeed } from './feed.js';
 import { openLibrary } from './library.js';
-import { keywords, summarize } from './insights.js';
+import { answerQuestion, keywords, summarize } from './insights.js';
 
 const assetTypes = { '/': 'text/html', '/app.js': 'text/javascript', '/styles.css': 'text/css' };
 const json = (response, value, status = 200) => response.writeHead(status, {
@@ -18,6 +18,29 @@ function readerId(request, response) {
   const secure = request.socket.encrypted || process.env.COOKIE_SECURE === '1' ? '; Secure' : '';
   response.setHeader('Set-Cookie', 'reader=' + id + '; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000' + secure);
   return id;
+}
+
+async function readQuestion(request) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 4096) {
+      request.resume();
+      throw Object.assign(new Error('Question request is too large.'), { status: 413 });
+    }
+    chunks.push(chunk);
+  }
+  let question;
+  try {
+    question = JSON.parse(Buffer.concat(chunks).toString('utf8'))?.question;
+  } catch {
+    // The same validation applies to an empty or malformed request body.
+  }
+  if (typeof question !== 'string' || !question.trim() || question.length > 240) {
+    throw Object.assign(new Error('Enter a question between 1 and 240 characters.'), { status: 400 });
+  }
+  return question.trim();
 }
 
 export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }), library } = {}) {
@@ -39,12 +62,12 @@ export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }
       if (library && request.method === 'GET' && pathname === '/api/library') {
         return json(response, await library.get(readerId(request, response)));
       }
-      const resource = pathname.match(/^\/api\/articles\/([^/]+)\/(summary|keywords|bookmark|history)$/u);
+      const resource = pathname.match(/^\/api\/articles\/([^/]+)\/(summary|keywords|question|bookmark|history)$/u);
       if (library && resource && articleId.test(resource[1])) {
         const [, id, action] = resource;
         const isLibraryAction = action === 'bookmark' || action === 'history';
-        if (isLibraryAction && !['PUT', 'DELETE'].includes(request.method) ||
-            !isLibraryAction && request.method !== 'GET') {
+        const methods = isLibraryAction ? ['PUT', 'DELETE'] : [action === 'question' ? 'POST' : 'GET'];
+        if (!methods.includes(request.method)) {
           return json(response, { error: 'Method not allowed.' }, 405);
         }
         if (isLibraryAction && ['cross-site', 'same-site'].includes(request.headers['sec-fetch-site'])) {
@@ -59,6 +82,7 @@ export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }
         if (!article) return json(response, { error: 'This article is unavailable. Reload the feed and try again.' }, 404);
         if (action === 'summary') return json(response, { bullets: await summarize(article) });
         if (action === 'keywords') return json(response, { keywords: keywords(article) });
+        if (action === 'question') return json(response, { result: answerQuestion(article, await readQuestion(request)) });
         await library.update(reader, action, article, request.method === 'PUT');
         return json(response, { ok: true });
       }

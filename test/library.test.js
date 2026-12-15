@@ -30,6 +30,17 @@ test('reader actions and insights work, isolate sessions and persist across rest
   assert.match(insight.bullets[0], /rail/);
   const terms = await read(route + 'keywords');
   assert.deepEqual(terms.keywords[1], { label: 'Street lighting', section: 1 });
+  const ask = async question => fetch(base + route + 'question', {
+    method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question })
+  });
+  const answer = await (await ask('What does the article say about street lighting?')).json();
+  assert.equal(answer.result.section, 1);
+  assert.match(answer.result.answer, /lighting/);
+  assert.deepEqual(await (await ask('How many volcanoes are on Mars?')).json(), { result: null });
+  assert.equal((await ask('')).status, 400);
+  assert.equal((await ask('a'.repeat(241))).status, 400);
+  assert.equal((await ask('a'.repeat(5000))).status, 413);
   const updates = await Promise.all([mutate('bookmark', 'PUT'), mutate('history', 'PUT'), mutate('history', 'PUT')]);
   assert.ok(updates.every(response => response.ok));
   const state = await read('/api/library');

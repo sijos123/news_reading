@@ -121,6 +121,14 @@ dialog[data-theme="dark"] { color-scheme: dark; --reader-surface: #17251e; --rea
 .reader-content h2 { font-size: clamp(29px, 6vw, 51px); letter-spacing: -.048em; margin: 8px 0 10px; }
 .reader-content .byline { color: var(--reader-muted); }
 .reader-content > img { width: 100%; height: min(26vh, 222px); object-fit: cover; border-radius: 8px; margin: 8px 0 14px; }
+.article-question { border: 1px solid var(--reader-line); border-radius: 8px; padding: 11px 14px; margin-bottom: 14px; }
+.article-question summary { cursor: pointer; font-weight: 700; }
+.article-question label { display: block; margin-top: 8px; color: var(--reader-muted); font-size: 13px; }
+.question-controls { display: flex; gap: 8px; margin-top: 5px; }
+.question-controls input { min-width: 0; width: 100%; border: 1px solid var(--reader-line); border-radius: 6px; padding: 7px 9px; background: var(--reader-surface); color: var(--reader-ink); font: inherit; }
+.question-result p, .question-result blockquote { margin: 10px 0 4px; }
+.question-result blockquote { padding-inline-start: 10px; border-inline-start: 2px solid #9ac950; }
+.question-result button { margin-top: 5px; }
 .reader-section { scroll-margin-top: 12px; border-left: 2px solid transparent; padding: 8px 11px; margin-inline: -11px; }
 .reader-section.is-highlighted { border-left-color: #9ac950; background: #86ab4922; }
 .reader-section h3 { margin-bottom: 3px; }

@@ -294,6 +294,62 @@ function syncReaderActions(article) {
   historyButton.title = has('history') ? 'Update this story in your reading history' : '';
 }
 
+function focusPassage(section) {
+  const target = readerArticle.querySelector('[data-section="' + section + '"]');
+  if (!target) return;
+  readerArticle.querySelector('.is-highlighted')?.classList.remove('is-highlighted');
+  target.classList.add('is-highlighted');
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start' });
+}
+
+function questionPanel(article) {
+  const panel = node('details', 'article-question');
+  const form = node('form');
+  const label = node('label', '', 'Question about this story');
+  label.htmlFor = 'article-question-input';
+  const input = node('input');
+  input.id = label.htmlFor;
+  input.type = 'text';
+  input.maxLength = 240;
+  input.required = true;
+  input.autocomplete = 'off';
+  const submit = node('button', 'reader-button primary', 'Ask');
+  submit.type = 'submit';
+  const controls = node('div', 'question-controls');
+  const result = node('div', 'question-result');
+  result.setAttribute('aria-live', 'polite');
+  controls.append(input, submit);
+  form.append(label, controls);
+  panel.append(node('summary', '', 'Ask this article'), form, result);
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (!question || submit.disabled) return;
+    submit.disabled = true;
+    result.replaceChildren(node('p', '', 'Looking for a passage…'));
+    try {
+      const { result: answer } = await articleApi(article, 'question', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
+      if (!answer) {
+        result.replaceChildren(node('p', '', 'I couldn’t find an answer in the available article text. Try a more specific question.'));
+        return;
+      }
+      const jump = action('Go to supporting passage', 'reader-button', () => focusPassage(answer.section));
+      result.replaceChildren(node('blockquote', '', answer.answer), jump);
+    } catch (error) {
+      result.replaceChildren(node('p', '', error.message));
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return panel;
+}
+
 function openReader(article, trigger, section) {
   currentArticle = article;
   readerTrigger = trigger;
@@ -306,6 +362,7 @@ function openReader(article, trigger, section) {
   readerArticle.replaceChildren(showTopic(article), title, showByline(article));
   const image = photo(article, true);
   if (image) readerArticle.append(image);
+  readerArticle.append(questionPanel(article));
   article.sections.forEach((item, index) => {
     const block = node('section', 'reader-section');
     block.dataset.section = String(index);
@@ -325,15 +382,10 @@ function openReader(article, trigger, section) {
   if (!reader.open) reader.showModal();
   readerBody.scrollTop = 0;
   if (section !== undefined) {
-    const target = readerArticle.querySelector('[data-section="' + section + '"]');
-    if (target) {
-      target.classList.add('is-highlighted');
-      image?.addEventListener('load', () => {
-        if (version === openVersion && reader.open && readerBody.scrollTop === 0) target.scrollIntoView({ block: 'start' });
-      }, { once: true });
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'start' });
-    }
+    focusPassage(section);
+    image?.addEventListener('load', () => {
+      if (version === openVersion && reader.open && readerBody.scrollTop === 0) focusPassage(section);
+    }, { once: true });
   }
   void updateLibrary(article, 'history', false, version);
 }
