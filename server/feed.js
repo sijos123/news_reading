@@ -5,6 +5,8 @@ const providerCategories = { All: 'general', Tech: 'technology', Finance: 'busin
 export const categories = Object.keys(providerCategories);
 export const articleId = /^[\w-]{1,80}$/;
 const pageSize = 6;
+const bodyLimit = 20_000;
+const truncationNotice = /\s*\[\+\d+ chars\]\s*$/iu;
 
 export function safeUrl(value) {
   try {
@@ -15,12 +17,22 @@ export function safeUrl(value) {
   }
 }
 
-export function normalizeArticle(item, category) {
+export function normalizeArticle(item, category, { excerptOnly = false } = {}) {
+  if (!item || typeof item !== 'object') return null;
   const url = safeUrl(item.url);
-  if (!url || typeof item.title !== 'string' || !item.title.trim()) return null;
+  if (!url || typeof item.title !== 'string' || !item.title.trim() || item.title.trim() === '[Removed]') return null;
   const description = String(item.description ?? '').trim().slice(0, 1500);
-  const text = String(item.content ?? '').replace(/\s*\[\+\d+ chars\]\s*$/u, '').trim().slice(0, 14000);
-  const paragraphs = [...new Set([description, ...text.split(/\n+/).map(line => line.trim())])].filter(Boolean);
+  const raw = String(item.content ?? '').trim();
+  const text = raw.replace(truncationNotice, '').trim();
+  const paragraphs = text.slice(0, bodyLimit).split(/\r?\n+/u).map(line => line.trim()).filter(Boolean);
+  const preview = excerptOnly || !text || truncationNotice.test(raw) || text.length > bodyLimit || /…$/u.test(text);
+  const comparable = value => value.toLowerCase().replace(/\s+/gu, ' ').replace(/[. …]+$/u, '');
+  const intro = comparable(description);
+  if (intro && !paragraphs.some(paragraph => comparable(paragraph).startsWith(intro))) {
+    if (paragraphs.length && intro.startsWith(comparable(paragraphs[0]))) paragraphs[0] = description;
+    else paragraphs.unshift(description);
+  }
+  if (paragraphs.length > 120) paragraphs.push(paragraphs.splice(119).join(' '));
   const timestamp = Date.parse(item.publishedAt);
   return {
     id: createHash('sha256').update(url).digest('hex').slice(0, 32),
@@ -28,35 +40,57 @@ export function normalizeArticle(item, category) {
     description,
     category: category === 'All' ? 'News' : category,
     source: String(item.source?.name ?? new URL(url).hostname).slice(0, 120),
-    image: safeUrl(item.image), url,
+    image: safeUrl(item.image ?? item.urlToImage), url,
     publishedAt: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null,
-    sections: (paragraphs.length ? paragraphs : [item.title]).slice(0, 16).map((paragraph, index) => ({
-      heading: index === 0 ? 'Article preview' : 'Section ' + (index + 1), text: paragraph
+    sections: [...new Set(paragraphs.length ? paragraphs : [item.title])].map((paragraph, index) => ({
+      heading: 'Passage ' + (index + 1), text: paragraph
     })),
+    bodyStatus: preview ? 'preview' : 'full',
     demo: false
   };
 }
 
-export function createFeed({ key, request = fetch } = {}) {
+export function createFeed({ key, newsApiKey, request = fetch } = {}) {
   const articles = new Map(demoArticles.map(article => [article.id, article]));
   const pages = new Map();
+  const useNewsApi = !key && Boolean(newsApiKey);
+  const providerKey = key || newsApiKey;
 
   async function livePage(category, page) {
-    const params = new URLSearchParams({ category: providerCategories[category], lang: 'en', max: String(pageSize), page: String(page), apikey: key });
-    const response = await request('https://gnews.io/api/v4/top-headlines?' + params, { signal: AbortSignal.timeout(5500) });
+    const gnews = 'https://gnews.io/api/v4/top-headlines';
+    const newsApi = 'https://newsapi.org/v2/';
+    const world = useNewsApi && category === 'Global';
+    const url = new URL(useNewsApi ? newsApi + (world ? 'everything' : 'top-headlines') : gnews);
+    url.search = new URLSearchParams(useNewsApi ? {
+      ...(world ? {
+        q: 'diplomacy OR "foreign policy" OR "global summit" OR "world news"',
+        searchIn: 'title,description', language: 'en', sortBy: 'publishedAt'
+      } : { country: 'us', category: providerCategories[category] }),
+      pageSize: String(pageSize), page: String(page)
+    } : {
+      category: providerCategories[category], lang: 'en', max: String(pageSize), page: String(page),
+      nullable: 'description,content,image'
+    });
+    const response = await request(url, {
+      headers: { 'X-Api-Key': providerKey, 'User-Agent': 'Dayline/1.0' },
+      signal: AbortSignal.timeout(5500),
+      redirect: 'error'
+    });
     if (!response.ok) throw new Error('News provider HTTP ' + response.status);
     const payload = await response.json();
     if (!Array.isArray(payload.articles)) throw new Error('News provider returned an invalid feed');
-    const items = payload.articles.map(item => normalizeArticle(item, category)).filter(Boolean);
+    const items = payload.articles.map(item => normalizeArticle(item, category, { excerptOnly: useNewsApi })).filter(Boolean);
     for (const article of items) articles.set(article.id, article);
-    return { items, mode: 'live', nextPage: payload.articles.length && page < 20 && page * pageSize < Number(payload.totalArticles) ? page + 1 : null };
+    const total = useNewsApi ? Math.min(Number(payload.totalResults), 96) : Number(payload.totalArticles);
+    const nextPage = payload.articles.length && page < 20 && page * pageSize < total ? page + 1 : null;
+    return { items, mode: 'live', nextPage };
   }
 
   return {
     find: id => articles.get(id),
     async get(category, page, preferredMode) {
       let warning;
-      if (key && preferredMode !== 'demo') {
+      if (providerKey && preferredMode !== 'demo') {
         const cacheKey = category + '/' + page;
         let entry = pages.get(cacheKey);
         if (!entry || entry.expires < Date.now()) {
@@ -71,7 +105,7 @@ export function createFeed({ key, request = fetch } = {}) {
           warning = 'Live headlines are unavailable. Showing demo stories.';
         }
       }
-      if (!key && preferredMode === 'live') throw Object.assign(new Error('Live news is unavailable.'), { status: 502 });
+      if (!providerKey && preferredMode === 'live') throw Object.assign(new Error('Live news is unavailable.'), { status: 502 });
       const stories = category === 'All' ? demoArticles : demoArticles.filter(article => article.category === category);
       const start = (page - 1) * pageSize;
       return { items: stories.slice(start, start + pageSize), mode: 'demo', nextPage: start + pageSize < stories.length ? page + 1 : null, warning };

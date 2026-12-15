@@ -121,6 +121,7 @@ dialog[data-theme="dark"] { color-scheme: dark; --reader-surface: #17251e; --rea
 .reader-content h2 { font-size: clamp(29px, 6vw, 51px); letter-spacing: -.048em; margin: 8px 0 10px; }
 .reader-content .byline { color: var(--reader-muted); }
 .reader-content > img { width: 100%; height: min(26vh, 222px); object-fit: cover; border-radius: 8px; margin: 8px 0 14px; }
+.preview-note { color: var(--reader-muted); font-size: 13px; margin: 0 0 12px; }
 .article-question { border: 1px solid var(--reader-line); border-radius: 8px; padding: 11px 14px; margin-bottom: 14px; }
 .article-question summary { cursor: pointer; font-weight: 700; }
 .article-question label { display: block; margin-top: 8px; color: var(--reader-muted); font-size: 13px; }

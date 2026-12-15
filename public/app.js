@@ -362,12 +362,17 @@ function openReader(article, trigger, section) {
   readerArticle.replaceChildren(showTopic(article), title, showByline(article));
   const image = photo(article, true);
   if (image) readerArticle.append(image);
+  if (article.bodyStatus === 'preview') {
+    readerArticle.append(node('p', 'preview-note', 'Article preview. Follow the publisher link for the full story.'));
+  }
   readerArticle.append(questionPanel(article));
   article.sections.forEach((item, index) => {
     const block = node('section', 'reader-section');
     block.dataset.section = String(index);
     block.tabIndex = -1;
-    block.append(node('h3', '', item.heading), node('p', '', item.text));
+    if (article.demo) block.append(node('h3', '', item.heading));
+    else block.setAttribute('aria-label', item.heading);
+    block.append(node('p', '', item.text));
     readerArticle.append(block);
   });
   if (article.url) {

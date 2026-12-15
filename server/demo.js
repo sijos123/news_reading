@@ -1,3 +1,5 @@
+import { demoContext } from './demo-context.js';
+
 const topics = {
   Global: [
     ['The cities redesigning life after dark', 'Night transit', 'Later rail and bus departures give evening workers a predictable route home.', 'Street lighting', 'Planners are testing softer lighting near sidewalks and more even lighting around stations.', 'Night-time economy', 'Later transport lets independent venues schedule events without assuming that every visitor drives.'],
@@ -48,15 +50,16 @@ const sources = { Global: 'City Desk', Tech: 'Field Notes', Finance: 'Market Des
 export const demoArticles = Object.values(topics)[0].flatMap((_, round) =>
   Object.entries(topics).map(([category, stories], index) => {
     const [title, first, detail, second, context, third, outlook] = stories[round];
+    const extra = demoContext[category][round];
     return {
       id: 'demo-' + category.toLowerCase() + '-' + (round + 1),
       title, category, source: sources[category], description: detail, url: null,
       image: 'https://images.unsplash.com/photo-' + images[category] + '?auto=format&fit=crop&w=1200&q=82',
       publishedAt: new Date(Date.UTC(2026, 11, 14, 19 - round * 4 - index)).toISOString(),
       sections: [
-        { heading: first, text: detail },
-        { heading: second, text: context },
-        { heading: third, text: outlook }
+        { heading: first, text: detail + ' ' + extra[0] },
+        { heading: second, text: context + ' ' + extra[1] },
+        { heading: third, text: outlook + ' ' + extra[2] }
       ],
       demo: true
     };

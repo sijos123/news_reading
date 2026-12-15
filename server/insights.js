@@ -10,9 +10,11 @@ function words(text) {
 }
 
 export async function summarize(article) {
-  const sentences = article.sections.flatMap(({ text }) =>
-    (text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/gu) ?? [text]).map(item => item.trim())
-  ).filter(item => item.length > 18 && !/^https?:/u.test(item));
+  const sections = article.sections.map(({ text }) =>
+    [...sentenceSegmenter.segment(text)].map(part => part.segment.trim())
+      .filter(item => item.length > 18 && !/^https?:/u.test(item))
+  );
+  const sentences = [...sections.map(section => section[0]).filter(Boolean), ...sections.flatMap(section => section.slice(1))];
   const unique = [...new Set(sentences)];
   if (unique.length === 0) unique.push(article.title);
   const metadata = [

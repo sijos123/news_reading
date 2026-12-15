@@ -43,7 +43,10 @@ async function readQuestion(request) {
   return question.trim();
 }
 
-export function createApp({ feed = createFeed({ key: process.env.GNEWS_API_KEY }), library } = {}) {
+export function createApp({
+  feed = createFeed({ key: process.env.GNEWS_API_KEY, newsApiKey: process.env.NEWSAPI_API_KEY }),
+  library
+} = {}) {
   return createServer(async (request, response) => {
     try {
       const { pathname, searchParams } = new URL(request.url, 'http://localhost');
