@@ -1,5 +1,5 @@
-import { demoArticles } from './demo.js';
-import { answerQuestion, keywords, summarize } from './insights.js';
+import { demoArticles } from './demo.js?v=3e86cdfe8240';
+import { answerQuestion, keywords, summarize } from './insights.js?v=3e86cdfe8240';
 
 const key = 'news-reading-public-library';
 const pageSize = 6;

@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api } from './api.js?v=3e86cdfe8240';
 
 const byId = id => document.getElementById(id);
 const cards = byId('cards');
