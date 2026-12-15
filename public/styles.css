@@ -28,6 +28,11 @@ button:disabled { cursor: wait; opacity: .62; }
 .brand-icon { width: 32px; height: 32px; margin-right: 9px; display: grid; align-content: center; justify-content: center; row-gap: 3px; background: var(--forest); border-radius: 7px; }
 .brand-icon i { display: block; width: 14px; height: 2px; background: var(--lime); transform: skew(-20deg); }
 .brand-icon i:last-child { width: 8px; }
+.bookmark-icon { position: relative; display: inline-block; vertical-align: -.11em; width: 10px; height: 13px; background: currentColor; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%); }
+.bookmark-icon::after { content: ""; position: absolute; inset: 1.5px 1.4px 2.7px; background: #fffef9; clip-path: inherit; }
+[aria-current] > .bookmark-icon::after, a:hover > .bookmark-icon::after { background: #edf2e2; }
+.reader-button .bookmark-icon::after { background: var(--lime); }
+.reader-button[aria-pressed="true"] .bookmark-icon::after { display: none; }
 #views { display: flex; gap: 5px; }
 #views a { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; font-size: 13px; font-weight: 700; color: var(--subtle); padding: 8px 13px; border-radius: 7px; white-space: nowrap; }
 #views a:hover, #views a[aria-current] { color: var(--forest); background: #edf2e2; }

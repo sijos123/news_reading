@@ -52,7 +52,7 @@ export const demoArticles = Object.values(topics)[0].flatMap((_, round) =>
       id: 'demo-' + category.toLowerCase() + '-' + (round + 1),
       title, category, source: sources[category], description: detail, url: null,
       image: 'https://images.unsplash.com/photo-' + images[category] + '?auto=format&fit=crop&w=1200&q=82',
-      publishedAt: new Date(Date.UTC(2026, 11, 14, 19 - round * 2 - index)).toISOString(),
+      publishedAt: new Date(Date.UTC(2026, 11, 14, 19 - round * 4 - index)).toISOString(),
       sections: [
         { heading: first, text: detail },
         { heading: second, text: context },

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -40,4 +41,34 @@ test('reader actions and insights work, isolate sessions and persist across rest
   assert.deepEqual(await restartedLibrary.get(cookie.slice('reader='.length)), state);
   assert.equal((await mutate('bookmark', 'DELETE')).status, 200);
   assert.equal((await read('/api/library')).bookmarks.length, 0);
+});
+
+test('MongoDB keeps concurrent updates and survives reconnecting', { skip: !process.env.MONGODB_TEST_URI }, async t => {
+  const uri = process.env.MONGODB_TEST_URI;
+  const name = 'news_reading_integration';
+  const reader = randomUUID();
+  const article = createFeed().find('demo-tech-1');
+  const first = await openLibrary({ uri, name });
+  let second;
+  t.after(async () => {
+    const active = second ?? first;
+    await Promise.allSettled([
+      active.update(reader, 'bookmark', article, false),
+      active.update(reader, 'history', article, false)
+    ]);
+    await active.close();
+  });
+  await Promise.all([
+    first.update(reader, 'bookmark', article, true),
+    first.update(reader, 'history', article, true),
+    first.update(reader, 'history', article, true)
+  ]);
+  await first.close();
+  second = await openLibrary({ uri, name });
+  const record = await second.get(reader);
+  assert.deepEqual(record.bookmarks.map(entry => entry.article.id), [article.id]);
+  assert.deepEqual(record.history.map(entry => entry.article.id), [article.id]);
+  assert.deepEqual(await second.get(randomUUID()), { bookmarks: [], history: [] });
+  await second.update(reader, 'bookmark', article, false);
+  assert.deepEqual((await second.get(reader)).bookmarks, []);
 });

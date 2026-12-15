@@ -189,8 +189,10 @@ async function loadPage(state) {
     badge.querySelector('span').textContent = data.mode === 'demo' ? 'Demo edition' : 'Live headlines';
     badge.hidden = false;
     const warning = byId('feed-message');
-    warning.textContent = data.warning || '';
-    warning.hidden = !data.warning;
+    if (data.warning) {
+      warning.textContent = data.warning;
+      warning.hidden = false;
+    }
     for (const article of data.items) {
       if (state.seen.has(article.id)) continue;
       const lead = state.category === 'All' && state.seen.size === 0;
@@ -229,11 +231,17 @@ function ensureLibrary() {
 }
 
 async function renderLibrary(state) {
+  more.hidden = true;
   try {
     await ensureLibrary();
     if (state !== route) return;
     const entries = library[state.view];
+    const activeCard = document.activeElement?.closest('article[data-article]')?.dataset.article;
     cards.replaceChildren(...entries.map(entry => storyCard(entry.article, { entry })));
+    if (activeCard) {
+      (cards.querySelector('[data-article="' + activeCard + '"] .title-button') ??
+        views.find(link => link.dataset.view === state.view)).focus({ preventScroll: true });
+    }
     status.textContent = entries.length ? '' : state.view === 'bookmarks' ? 'Bookmark a story in reading mode to find it here.' : 'Open a story to start your reading history.';
   } catch (error) {
     if (state !== route) return;

@@ -26,7 +26,7 @@ export function normalizeArticle(item, category) {
     id: createHash('sha256').update(url).digest('hex').slice(0, 32),
     title: item.title.trim().slice(0, 500),
     description,
-    category: category === 'All' ? 'Global' : category,
+    category: category === 'All' ? 'News' : category,
     source: String(item.source?.name ?? new URL(url).hostname).slice(0, 120),
     image: safeUrl(item.image), url,
     publishedAt: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null,
