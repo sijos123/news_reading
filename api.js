@@ -26,7 +26,7 @@ export async function api(path, options = {}) {
   const article = match && demoArticles.find(story => story.id === match[1]);
   if (!article) throw new Error('This demo article is unavailable.');
   const operation = match[2];
-  if (operation === 'summary') return { bullets: await summarize(article) };
+  if (operation === 'summary') return { bullets: summarize(article), basedOn: 'article' };
   if (operation === 'keywords') return { keywords: keywords(article) };
   if (operation === 'question') {
     const question = JSON.parse(options.body).question;

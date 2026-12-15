@@ -95,6 +95,13 @@ h1, h2, h3 { margin: 0; font-family: var(--serif); line-height: 1.15; }
 .insight-panel p { margin: 0; }
 .insight-panel ul { margin: 5px 0 0; padding-inline-start: 20px; }
 .insight-panel li + li { margin-top: 5px; }
+.insight-panel .summary-note { margin-top: 7px; }
+.summary-link { display: inline-block; margin-top: 3px; }
+.summary-paste { margin-top: 9px; }
+.summary-paste summary { cursor: pointer; font-weight: 600; }
+.summary-paste label { display: block; margin-top: 6px; }
+.summary-paste textarea { display: block; width: 100%; resize: vertical; border: 1px solid #bdc9b5; border-radius: 6px; padding: 6px 8px; margin-block: 4px 7px; background: #fffefa; color: #263321; font: inherit; }
+.summary-paste-result { margin-top: 7px; }
 .terms { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
 .terms button { border: 1px solid #bdc9b5; border-radius: 20px; background: #fffefa; font-size: 12px; font-weight: 600; padding: 3px 9px; }
 .terms button:hover { background: var(--lime); }

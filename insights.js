@@ -9,19 +9,54 @@ function words(text) {
   ));
 }
 
-export async function summarize(article) {
-  const sections = article.sections.map(({ text }) =>
-    [...sentenceSegmenter.segment(text)].map(part => part.segment.trim())
-      .filter(item => item.length > 18 && !/^https?:/u.test(item))
-  );
-  const sentences = [...sections.map(section => section[0]).filter(Boolean), ...sections.flatMap(section => section.slice(1))];
-  const unique = [...new Set(sentences)];
-  if (unique.length === 0) unique.push(article.title);
-  const metadata = [
-    'Reported by ' + article.source + '.',
-    'Topic: ' + article.category + '.'
-  ];
-  return [...unique, ...metadata].slice(0, 3).map(item => item.length > 240 ? item.slice(0, 237).trimEnd() + '…' : item);
+function similarity(left, right) {
+  let shared = 0;
+  for (const term of left) if (right.has(term)) shared += 1;
+  return shared / Math.min(left.size, right.size);
+}
+
+export function summarize(article) {
+  const title = words(article.title);
+  const candidates = [];
+  const frequency = new Map();
+  for (const [section, { text }] of article.sections.entries()) {
+    if (text.trim() === article.title.trim()) continue;
+    for (const [position, { segment }] of [...sentenceSegmenter.segment(text)].entries()) {
+      const sentence = segment.trim().replace(/\s+/gu, ' ');
+      if (sentence.length < 35 || sentence.length > 280 || !/[.!?]["’”')\]]*$/u.test(sentence) ||
+          /(?:\.{3}|…)["’”')\]]*$/u.test(sentence) ||
+          /^(?:https?:|click here|read more|sign up|subscribe|copyright|advertisement)/iu.test(sentence)) continue;
+      const terms = words(sentence);
+      if (terms.size < 5) continue;
+      for (const term of terms) frequency.set(term, (frequency.get(term) ?? 0) + 1);
+      candidates.push({ sentence, terms, section, position });
+    }
+  }
+  for (const candidate of candidates) {
+    const terms = [...candidate.terms];
+    const topic = terms.filter(term => title.has(term)).length;
+    const relevance = terms.reduce((score, term) => score + Math.log2(frequency.get(term)), 0) / terms.length;
+    candidate.weight = Math.min(topic, 4) * 0.55 + relevance +
+      (candidate.position === 0 ? 0.75 : 0) + (candidate.section === 0 ? 0.35 : 0);
+  }
+
+  const selected = [];
+  while (selected.length < 3) {
+    let best;
+    let bestScore = -Infinity;
+    for (const candidate of candidates) {
+      const overlap = selected.map(item => similarity(item.terms, candidate.terms));
+      if (overlap.some(value => value >= 0.68)) continue;
+      const sameSection = selected.some(item => item.section === candidate.section);
+      const score = candidate.weight - Math.max(0, ...overlap) * 3.2 - (sameSection ? 1.6 : 0);
+      if (score <= bestScore) continue;
+      best = candidate;
+      bestScore = score;
+    }
+    if (!best) break;
+    selected.push(best);
+  }
+  return selected.sort((a, b) => a.section - b.section || a.position - b.position).map(item => item.sentence);
 }
 
 export function keywords(article) {
