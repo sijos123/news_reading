@@ -23,7 +23,7 @@ npm ci
 npm start
 ```
 
-The reader keeps the available article paragraphs and links previews to the complete story at the publisher. NewsAPI.org returns short excerpts, and its Developer plan is limited to development and testing. GNews provides longer bodies on eligible plans. See the [NewsAPI.org plan details](https://newsapi.org/pricing) and [GNews endpoint documentation](https://docs.gnews.io/endpoints/top-headlines-endpoint).
+The reader keeps the available article paragraphs and links previews to the complete story at the publisher. When asked to summarize a preview, the local server tries to read the public publisher page, subject to its access and indexing rules. It reads the page without signing in and uses the article paragraphs when available. If the publisher page is unavailable, the card labels the output as a preview summary and lets you paste article text you can access. The local server summarizes pasted text without saving it or sending it elsewhere. Summaries use up to three distinct, complete sentences and can show fewer points when the source is short. NewsAPI.org returns short excerpts, and its Developer plan is limited to development and testing. GNews provides longer bodies on eligible plans. See the [NewsAPI.org plan details](https://newsapi.org/pricing) and [GNews endpoint documentation](https://docs.gnews.io/endpoints/top-headlines-endpoint).
 
 Open **Ask this article** in the reading modal to ask a question about the story. The app searches the loaded text, quotes a relevant sentence and links to its passage. Questions with no matching passage get a clear response. Summaries and article Q&A run without an AI API key.
 

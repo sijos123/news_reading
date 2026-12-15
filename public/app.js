@@ -46,6 +46,50 @@ function articleApi(article, operation, options) {
   return api('/api/articles/' + encodeURIComponent(article.id) + '/' + operation, options);
 }
 
+function summaryBullets(bullets) {
+  if (!bullets.length) return node('p', '', 'There was too little article text to summarize.');
+  const list = node('ul');
+  for (const bullet of bullets) list.append(node('li', '', bullet));
+  return list;
+}
+
+function suppliedSummary(article) {
+  const panel = node('details', 'summary-paste');
+  const form = node('form');
+  const label = node('label', '', 'Paste the article text');
+  const input = node('textarea');
+  input.maxLength = 20_000;
+  input.rows = 5;
+  input.required = true;
+  label.append(input);
+  const submit = node('button', 'outline', 'Summarize pasted text');
+  submit.type = 'submit';
+  const result = node('div', 'summary-paste-result');
+  result.setAttribute('aria-live', 'polite');
+  form.append(label, submit);
+  panel.append(node('summary', '', 'Summarize the full story from pasted text'), form, result);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || submit.disabled) return;
+    submit.disabled = true;
+    result.replaceChildren(node('p', '', 'Reading the pasted text…'));
+    try {
+      const answer = await articleApi(article, 'summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      result.replaceChildren(node('strong', '', 'Summary of pasted text'), summaryBullets(answer.bullets));
+    } catch (error) {
+      result.replaceChildren(node('p', '', error.message));
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return panel;
+}
+
 function current(link, selected) {
   if (selected) link.setAttribute('aria-current', 'page');
   else link.removeAttribute('aria-current');
@@ -116,7 +160,7 @@ function storyCard(article, { lead = false, entry } = {}) {
       controls.forEach(control => control.setAttribute('aria-expanded', String(control.dataset.operation === openPanel)));
       insight.hidden = !openPanel;
       if (!openPanel) return;
-      insight.replaceChildren(node('p', '', 'Loading ' + label.toLowerCase() + '…'));
+      insight.replaceChildren(node('p', '', operation === 'summary' ? 'Reading the article…' : 'Loading keywords…'));
       try {
         if (!panels.has(operation)) {
           const pending = ensureLibrary().then(() => articleApi(article, operation));
@@ -125,13 +169,23 @@ function storyCard(article, { lead = false, entry } = {}) {
         }
         const result = await panels.get(operation);
         if (openPanel !== operation) return;
-        const labelText = operation === 'summary' ? 'In three points' : 'Jump to a keyword';
-        const labelNode = node('strong', '', labelText);
         if (operation === 'summary') {
-          const list = node('ul');
-          for (const bullet of result.bullets) list.append(node('li', '', bullet));
-          insight.replaceChildren(labelNode, list);
+          const summaryTitle = { publisher: 'Publisher article summary', preview: 'Preview summary', article: 'Article summary' };
+          const labelNode = node('strong', '', summaryTitle[result.basedOn] ?? summaryTitle.article);
+          insight.replaceChildren(labelNode, summaryBullets(result.bullets));
+          if (result.basedOn === 'preview') {
+            insight.append(node('p', 'summary-note', 'Only the publisher preview was available.'));
+            if (article.url) {
+              const source = node('a', 'summary-link', 'Read the full story at ' + article.source + ' ↗');
+              source.href = article.url;
+              source.target = '_blank';
+              source.rel = 'noopener noreferrer';
+              insight.append(source);
+            }
+            insight.append(suppliedSummary(article));
+          }
         } else {
+          const labelNode = node('strong', '', 'Jump to a keyword');
           const terms = node('div', 'terms');
           for (const term of result.keywords) {
             terms.append(action(term.label, '', event => openReader(article, event.currentTarget, term.section)));
