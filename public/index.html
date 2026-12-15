@@ -3,12 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>News Reading</title>
+  <meta name="description" content="A focused news reader with a personal library.">
+  <title>Dayline | News Reading</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" type="module"></script>
 </head>
 <body>
-  <main>
-    <h1>News Reading</h1>
-    <p><a href="/api/feed">Open the feed API</a></p>
+  <a class="skip" href="#main">Skip to stories</a>
+  <header class="masthead">
+    <div class="frame mast-grid">
+      <a href="#feed" class="wordmark"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>Dayline<span class="wordmark-dot">.</span></a>
+      <nav id="views" aria-label="Main navigation">
+        <a href="#feed" data-view="feed"><span aria-hidden="true">▤</span> <span>Feed</span></a>
+        <a href="#bookmarks" data-view="bookmarks"><span aria-hidden="true">♧</span> <span>Bookmarks</span></a>
+        <a href="#history" data-view="history"><span aria-hidden="true">◷</span> <span>History</span></a>
+      </nav>
+      <span class="edition" id="edition" hidden><i></i><span></span></span>
+    </div>
+  </header>
+
+  <main id="main" class="frame">
+    <div class="heading">
+      <p class="eyebrow" id="heading-label">THE DAILY EDIT</p>
+      <h1 id="page-title">The Briefing</h1>
+      <time id="edition-date"></time>
+    </div>
+    <div class="topics-wrap" id="topics-wrap">
+      <nav class="topics" id="topics" aria-label="News categories">
+        <a data-category="All" href="#feed">All stories</a>
+        <a data-category="Global" href="#feed/global">Global</a>
+        <a data-category="Tech" href="#feed/tech">Tech</a>
+        <a data-category="Finance" href="#feed/finance">Finance</a>
+        <a data-category="Sports" href="#feed/sports">Sports</a>
+      </nav>
+    </div>
+    <div id="feed-message" role="status" hidden></div>
+    <section id="featured" aria-label="Featured story" hidden></section>
+    <section id="stories" aria-labelledby="section-title">
+      <div class="section-heading" id="section-heading" hidden><h2 id="section-title">Latest stories</h2><span></span></div>
+      <div id="cards" class="cards"></div>
+    </section>
+    <div id="feed-end" class="feed-end">
+      <p id="status" role="status">Loading stories…</p>
+      <button type="button" id="more" class="outline" hidden>Load more stories</button>
+    </div>
   </main>
+
+  <footer class="frame site-footer"><span>Dayline.</span><small>News Reading</small></footer>
+  <p class="toast" id="toast" role="status" hidden></p>
+
+  <dialog id="reader" aria-labelledby="reader-title">
+    <header class="reader-bar">
+      <span>Reading mode</span>
+      <div>
+        <button id="reader-theme" class="reader-button" type="button" aria-pressed="false"><span aria-hidden="true">◐</span> <span id="theme-label">Dark mode</span></button>
+        <button id="reader-close" class="reader-button close" type="button" aria-label="Close reading mode" autofocus>×</button>
+      </div>
+    </header>
+    <div id="reader-body" class="reader-body">
+      <div id="reader-article" class="reader-content"></div>
+    </div>
+    <footer class="reader-actions">
+      <button id="reader-history" class="reader-button" type="button"><span aria-hidden="true">◷</span> <span id="history-label">Add to History</span></button>
+      <button id="reader-bookmark" class="reader-button primary" type="button" aria-pressed="false"><span aria-hidden="true">♧</span> <span id="bookmark-label">Bookmark</span></button>
+    </footer>
+  </dialog>
 </body>
 </html>

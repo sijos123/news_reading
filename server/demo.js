@@ -38,7 +38,7 @@ const topics = {
 };
 
 const images = {
-  Global: '1519608487953-e999c86e7455',
+  Global: '1542051841857-5f90071e7989',
   Tech: '1518770660439-4636190af475',
   Finance: '1508514177221-188b1cf16e9d',
   Sports: '1552674605-db6ffd4facb5'
