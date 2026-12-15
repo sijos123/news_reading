@@ -5,7 +5,7 @@ import { articleId, categories, createFeed } from './feed.js';
 import { openLibrary } from './library.js';
 import { answerQuestion, keywords, summarize } from './insights.js';
 
-const assetTypes = { '/': 'text/html', '/app.js': 'text/javascript', '/styles.css': 'text/css' };
+const assetTypes = { '/': 'text/html', '/app.js': 'text/javascript', '/api.js': 'text/javascript', '/styles.css': 'text/css' };
 const json = (response, value, status = 200) => response.writeHead(status, {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store'

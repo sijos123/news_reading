@@ -1,3 +1,5 @@
+import { api } from './api.js';
+
 const byId = id => document.getElementById(id);
 const cards = byId('cards');
 const featured = byId('featured');
@@ -38,13 +40,6 @@ function action(text, className, handler) {
   button.type = 'button';
   button.addEventListener('click', handler);
   return button;
-}
-
-async function api(path, options) {
-  const response = await fetch(path, options);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'The request failed. Try again.');
-  return body;
 }
 
 function articleApi(article, operation, options) {

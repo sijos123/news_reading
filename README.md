@@ -2,6 +2,8 @@
 
 A news aggregator prototype with category feeds, a reading modal, bookmarks, history, three-point summaries, keyword jumps, article Q&A, and a dark reading theme.
 
+The [public demo](https://sijos123.github.io/news_reading/) runs on GitHub Pages with expanded sample articles. History and bookmarks are saved in that browser. Use the local Node app for provider data and MongoDB storage.
+
 ## Quick start
 
 Use Node.js 22.9 or newer. Demo mode runs without credentials or third-party packages. Open a story to record it in History. Use the reading modal to bookmark it or switch to dark mode. The theme is remembered in that browser.
@@ -34,3 +36,5 @@ node --test
 The tests exercise pagination, category filtering, provider normalization and fallback, article insights, session isolation, and library persistence. Set `MONGODB_TEST_URI` before running the tests to include the MongoDB concurrency and reconnect check. That check uses a separate `news_reading_integration` database.
 
 The browser loads `GET /api/feed` a page at a time. The backend handles category mapping, article normalization, and validation. The library uses one document per anonymous reader. Writes add or remove a story snapshot by article ID, so a saved story can still be opened after it leaves the feed.
+
+Run `npm run build:pages` to rebuild the credential-free demo in `.data/pages-dist/`. The deployment branch contains only those generated browser files.
